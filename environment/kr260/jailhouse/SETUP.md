@@ -105,8 +105,9 @@ ivshmem links, the results of the root cell's firmware calls) and:
   firmware, which the KV260 root cell's last megabyte overlaps. The base
   design is empty, which the driver skips.
 - `0005-arm-gic-v2-SPI-targets-of-cells-without-CPUs`: a cell with no
-  CPU, only R5 cores, that is given an SPI (runPHI gives an R5 container
-  with network the INTx of its ivshmem link, IRQ 141 or 142) had that SPI
+  CPU, only R5 cores, that is given an SPI (a cell configuration that
+  gives an R5 cell an ivshmem device and its INTx, IRQ 141 or 142, as runPHI
+  did for an R5 container with network until 2026-12) had that SPI
   routed to no CPU: the hypervisor took the target of the cell's first CPU
   from past the end of its CPU map (the set is empty), wrote 0 into the
   SPI's `ITARGETSR` byte, and did not repair it when the SPI went back to
@@ -207,11 +208,24 @@ ping 192.0.2.10
 
 runPHI (containerd and `ctr`, `/root/target/switch_to_runphi.sh`) works as
 on the KV260: A53 cells in `runphi@4f000000`, R5 cells on the core whose DDR
-their ELF is linked into, ivshmem links with IRQs 141 and 142.
+their ELF is linked into, ivshmem links with IRQs 141 and 142. Two
+differences, from runphi_manager's `kr260_platform_info.toml` and its
+`backend_jailhouse`:
+
+- an R5 container gets no ivshmem link, even with `"net": "yes"` (runPHI
+  logs a warning and ignores it): the link's virtual PCI device, registers
+  and INTx exist only for the A53 cores, whose accesses the hypervisor
+  emulates, so an R5 core could not use it, and both links stay free for
+  the A53 cells;
+- the cells get no UART interrupt: they share UART1 with the root cell,
+  whose console it is, and poll it, so its interrupt (54) stays with the
+  root cell (`kr260_platform_info.toml` has no `uart_pin`; the 33 of the
+  other platform files is QEMU's UART, no device on the ZynqMP).
 
 ## Tests
 
-Tested on the KR260 on 2026-11-23 and 2026-11-25 (runphi_manager 7dee20e):
+Tested on the KR260 on 2026-11-23 and 2026-11-25 (runphi_manager 7dee20e),
+and runPHI again on 2026-12-03 (runphi_manager 0fafbf2):
 
 - the QSPI's image B is `output/boot/BOOT.BIN` (`MultiBootOffset: 0x1F0`,
   `BL31: v2.8(release):6fca8a86e`, `OMNIVISOR PATCH`), image A Xilinx's
@@ -227,23 +241,26 @@ Tested on the KR260 on 2026-11-23 and 2026-11-25 (runphi_manager 7dee20e):
   once; the cells destroyed, the cores back in the root cell
 - `linux_demo.sh`: Linux on CPUs 2-3; the root cell pings it over the
   first ivshmem-net link, `eth2` (192.0.2.1 to 192.0.2.10)
-- runPHI (containerd, `ctr`): at the same time a gic-demo cell on CPU 0
-  (64 MB of the pool, network: 00:01.0, IRQ 141), the FreeRTOS demo on R5
-  core 0 (core 0's region, 00:02.0, run to "Successfully ran FreeRTOS
-  Hello World Example") and `rpu1-latency` on R5 core 1 (core 1's TCMs),
-  each core chosen from its ELF; a second gic-demo cell, without network
-  (no ivshmem device), on CPU 1; an ordinary container through runc.
-  Refused, with nothing left behind: a third R5 program for core 0 ("R5
-  core 0 is not free"), a non-ELF R5 program, 300 MB of memory, `os_var`
-  `linux`, a configuration that does not compile (gcc's error), a
-  container named like a cell made by hand (that cell left running).
-  Stopping the containers gives every resource back to `state.toml`
+- runPHI (containerd, `ctr`): at the same time two gic-demo cells with
+  network on CPUs 0 and 1 (64 MB of the pool each, 00:01.0 with IRQ 141 and
+  00:02.0 with IRQ 142), the FreeRTOS demo on R5 core 0 (core 0's region;
+  its `"net": "yes"` ignored with a warning, no ivshmem device; run to
+  "Successfully ran FreeRTOS Hello World Example") and `rpu1-latency` on R5
+  core 1 (core 1's TCMs), each core chosen from its ELF; no cell has a UART
+  interrupt; a gic-demo cell without network (no ivshmem device); an
+  ordinary container through runc. Refused, with nothing left behind: a
+  third R5 program for core 0 ("R5 core 0 is not free"), a non-ELF R5
+  program, 300 MB of memory, `os_var` `linux`, a configuration that does not
+  compile (gcc's error), a container named like a cell made by hand (that
+  cell left running). Stopping the containers gives every resource back to
+  `state.toml`
 - runPHI's ivshmem interrupts, with a test inmate built from Jailhouse's
   `ivshmem-demo` that reports its device's INTx: two cells with network got
   00:01.0 (IRQ 141) and 00:02.0 (IRQ 142) and received the root cell's
-  interrupts when `eth2` and `eth3` went up and down, also after an R5
-  container with network had used the link (patch 0005: without it the
-  link's IRQ was routed to no CPU from then on)
+  interrupts when `eth2` and `eth3` went up and down, also after an R5 cell
+  had owned the link and its IRQ (2026-11-25, when runPHI still gave R5
+  containers a link; patch 0005: without it the link's IRQ was routed to no
+  CPU from then on)
 - `jailhouse disable` releases every CPU and both R5 cores
 - `cyclictest -m -p 95 -i 1000 -D 15 -t 4 -a 0-3` on the idle root Linux
   (Jailhouse disabled): max 10-12 us
