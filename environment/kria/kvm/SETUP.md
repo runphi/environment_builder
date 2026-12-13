@@ -304,9 +304,9 @@ umount /tmp/nfsroot; /etc/init.d/S29lvm-loop start; /etc/init.d/S60dockerd start
 The campaign system, on which the runPHI-KVM measurements of
 `runphi_testing/runphi-kvm-rt-kria` ran (Buildroot 2023.05, kernel #6 =
 `Image.fixed`, Docker 23, libvirt 7.10, cgroup v1), is saved on the server in
-`/root/backups/kriakv260-sd-2026-11-11/` (`sd-p1-boot.tar`, `sd-p2-rootfs.tar`
+`/root/runphi/backups/kriakv260-sd-2026-11-11/` (`sd-p1-boot.tar`, `sd-p2-rootfs.tar`
 with its Docker store, see the README there); the system before it (a
-Buildroot rootfs with a 6.18 kernel) is in `/root/backups/kriakv260-sd-2026-10-02/`.
+Buildroot rootfs with a 6.18 kernel) is in `/root/runphi/backups/kriakv260-sd-2026-10-02/`.
 
 ## Verify the KVM host
 
