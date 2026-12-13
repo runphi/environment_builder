@@ -1,7 +1,7 @@
 #!/bin/bash
 
 ## Connection
-IP="192.168.1.92"
+IP="192.168.100.51"
 USER="root"
 SSH_ARGS=""
 RSYNC_ARGS_SSH=""

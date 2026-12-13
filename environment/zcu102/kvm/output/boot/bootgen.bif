@@ -1,0 +1,15 @@
+/*
+ * BOOT.BIN of the ZCU102 (scripts/compile/bootgen_compile.sh -t zcu102 -b kvm):
+ * Xilinx's ZCU102 FSBL and PMU firmware (2024.1, prebuilt), the Omnivisor's
+ * TF-A fork (BL31), the board's DT at 0x100000 for U-Boot (CONFIG_OF_BOARD),
+ * U-Boot xilinx-v2026.1. No bitstream: none of the environments needs the PL
+ * programmed at boot.
+ */
+the_ROM_image:
+{
+	[bootloader, destination_cpu=a53-0] zynqmp_fsbl.elf
+	[pmufw_image] pmufw.elf
+	[destination_cpu=a53-0, exception_level=el-3, trustzone] bl31.elf
+	[destination_cpu=a53-0, load=0x00100000] system.dtb
+	[destination_cpu=a53-0, exception_level=el-2] u-boot.elf
+}

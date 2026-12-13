@@ -12,3 +12,4 @@ kria-xen
 kr260-kvm
 kr260-xen
 zcu104-kvm
+zcu102-kvm
