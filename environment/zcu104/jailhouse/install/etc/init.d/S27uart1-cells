@@ -1,0 +1,50 @@
+#!/bin/sh
+#
+# UART1 (ttyPS1, 0xff010000) for the cells: the demo cells and runPHI's cells
+# print on UART1 (the KV260's console, whose layout the ZCU104 root cell has),
+# and poll it. On the ZCU104 the board's console is UART0 and nothing opens
+# ttyPS1, so its transmitter stays off: the Linux driver enables it when the
+# port is opened and disables it again when the port is closed. This keeps the
+# port open, 115200 8N1, raw and without echo (what a cell prints must not come
+# back), as the console's getty does on the KV260. Linux reads what arrives on
+# UART1 (its interrupt stays with the root cell) and discards it.
+
+PIDFILE=/var/run/uart1-cells.pid
+TTY=/dev/ttyPS1
+
+start() {
+	printf "Starting uart1-cells: "
+	if [ ! -c "${TTY}" ]; then
+		echo "SKIP (no ${TTY})"
+		return 0
+	fi
+	sleep 2147483647 <"${TTY}" >/dev/null 2>&1 &
+	echo $! >"${PIDFILE}"
+	if stty -F "${TTY}" 115200 cs8 -cstopb -parenb raw -echo clocal -crtscts; then
+		echo "OK"
+	else
+		echo "FAIL"
+	fi
+}
+
+stop() {
+	printf "Stopping uart1-cells: "
+	if [ -f "${PIDFILE}" ]; then
+		kill "$(cat "${PIDFILE}")" 2>/dev/null
+		rm -f "${PIDFILE}"
+	fi
+	echo "OK"
+}
+
+case "$1" in
+start) start ;;
+stop) stop ;;
+restart | reload)
+	stop
+	start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

@@ -1,31 +1,23 @@
 #!/bin/bash
 
-# Default cell configuration
+# The cell configuration. The fork has only the Omnivisor root cell for the
+# ZCU104 (no plain zynqmp-zcu104.c): it is used with or without -o.
 PLATFORM="zynqmp-zcu104"
 
-# The default is the Omnivisor root cell WITHOUT cache colouring, which is the
-# combination verified working on this board. The colouring variants (-c) leave
-# part of root Linux's RAM read-only in stage-2: random pages fault on write
-# (ESR 0x9600004f = data abort, write, permission fault at level 3), which shows
-# up as processes dying in execve. Keep them behind an explicit flag until the
-# colouring configuration is fixed.
-if [ "$1" == "-c" ] || [ "$1" == "--col" ]; then
-       ROOT_CELL="${PLATFORM}-root-col-omnv.cell"
-       echo "WARNING: cache colouring is currently broken on this board;"
-       echo "         expect stage-2 write permission faults in the root cell."
-elif [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
-       echo "Usage: $0 [-o | --omnv] [-c | --col] [-h | --help]"
-       echo "  (no args)     Omnivisor root cell, no colouring (verified working)"
-       echo "  -o, --omnv    Same as the default; kept for backwards compatibility"
-       echo "  -c, --col     Colouring + Omnivisor root cell (currently broken)"
+# Check for input parameter
+if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
+       echo "Usage: $0 [-o | --omnv] [-h | --help]"
+       echo "  -o, --omnv    Use the OMNV cell configuration (the only one of the ZCU104)"
        echo "  -h, --help    Display this help message"
        exit 0
-else
-       # covers both the no-argument case and -o/--omnv
-       ROOT_CELL="${PLATFORM}-omnv.cell"
 fi
+ROOT_CELL="${PLATFORM}-omnv.cell"
 
 echo "Using root cell configuration: ${ROOT_CELL}"
+
+# The ZCU104's Omnivisor root cell (configs/arm64/zynqmp-zcu104-omnv.c, as patched by
+# environment_builder) loads no FPGA base design at enable time: there is no DFX
+# design of the Omnivisor for the ZCU104 (the KV260's root cell loads dfx_wrapper.bit).
 
 # Check if the firmware directory exists
 if [ -d "/lib/firmware" ]; then
