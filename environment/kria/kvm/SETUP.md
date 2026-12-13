@@ -44,8 +44,8 @@ plus:
   host's TLB invalidations slower until the next rollover or reboot, also on
   the isolated CPU: a plain container's cyclictest maximum there goes from
   about 60 to 130-200 µs under `stress-ng --tlb-shootdown` on the other CPUs.
-  Invalidating only the dead VM's VMID does not help (patch header;
-  measurements in `runphi_testing/runphi-kvm-rt-kria`).
+  Invalidating only the dead VM's VMID does not help (see the patch
+  header).
 - KVM host: `VIRTUALIZATION`, `KVM`, `VHOST_NET`, `VHOST_VSOCK`, `MACVTAP`
 - libvirt networking: NAT/MASQUERADE, mangle, ebtables (as modules, installed by `linux_compile.sh -m`)
 - `disk_type: "lvm"` guests: device-mapper (`DM_SNAPSHOT`, `DM_THIN_PROVISIONING`), `EXT4_FS`, `BLK_DEV_LOOP`
@@ -300,13 +300,6 @@ umount /tmp/nfsroot; /etc/init.d/S29lvm-loop start; /etc/init.d/S60dockerd start
 (The bind mount shows the NFS root without `/proc`, `/sys`, `/dev`, `/tmp` and
 `/mnt/sd` mounted on top.) After a kernel or DTB update, copy `Image` and
 `system.dtb` to the FAT partition as well.
-
-The campaign system, on which the runPHI-KVM measurements of
-`runphi_testing/runphi-kvm-rt-kria` ran (Buildroot 2023.05, kernel #6 =
-`Image.fixed`, Docker 23, libvirt 7.10, cgroup v1), is saved on the server in
-`/root/runphi/backups/kriakv260-sd-2026-11-11/` (`sd-p1-boot.tar`, `sd-p2-rootfs.tar`
-with its Docker store, see the README there); the system before it (a
-Buildroot rootfs with a 6.18 kernel) is in `/root/runphi/backups/kriakv260-sd-2026-10-02/`.
 
 ## Verify the KVM host
 

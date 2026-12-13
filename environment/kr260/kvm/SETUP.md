@@ -35,13 +35,6 @@ card is behind a USB bridge, on the carrier's USB hub, so U-Boot sees it as
 `usb 0` and Linux as a USB disk (`/dev/sdX`), not as an MMC device as on the
 KV260.
 
-Once (2026-12-03), a reboot from Linux stopped in this U-Boot: the I2C
-transfer to the carrier's USB5744 hub lost arbitration (`cdns_i2c_xfer,
-arbitration lost`), its driver failed (`usb5744 usb-hub: Failed to get i2c
-node, err: -11`) and U-Boot took a synchronous abort (`### ERROR ### Please
-RESET the board ###`). A power cycle booted normally; the many other
-reboots of the KR260 did not show it.
-
 ## The network port
 
 Of the four RJ45 jacks, two are wired to the processing system and two to the

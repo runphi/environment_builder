@@ -1,6 +1,6 @@
 # Run demos
 
-After building the environment ``qemu-jailhouse``, (check [this](https://dessert.unina.it:8088/runphi/environment_builder#1-download-configure-and-compile-everything)) (**if you built the environment via a docker container, please exit and destroy it**), start the QEMU VM.
+After building the environment ``qemu-jailhouse``, (check [this](../../../README.md#32-build-the-environment)) (**if you built the environment via a docker container, please exit and destroy it**), start the QEMU VM.
 
 The VM's network is chosen by ``QEMU_NET`` (``environment_cfgs/qemu-jailhouse.sh``), which ``start_qemu.sh`` and the remote scripts (``load_components_to_remote.sh``, ``ssh_connection.sh``, ...) read:
 - ``slirp`` (default): QEMU's user-mode network, no root needed; the VM's ssh is forwarded to ``localhost:5022``.
@@ -23,7 +23,7 @@ With the tap network, set up the host's bridge and tap first (as root, once per 
 # sudo ./scripts/qemu/setup_bridge_tap.sh
 ```
 
-Optionally, if you want to run Zephyr demos that need networking (check [this](https://dessert.unina.it:8088/runphi/environment_builder/-/tree/main/environment/qemu/jailhouse#zephyr-dhcp-demo)), run also the following:
+Optionally, if you want to run Zephyr demos that need networking (check [this](#zephyr-dhcp-demo)), run also the following:
 
 ```
 # sudo ./scripts/qemu/setup_route_qemu_host_eth1_zephyr.sh
@@ -37,7 +37,7 @@ Finally, start the QEMU VM
 ## When request user: root, password: root
 ```
 
-Make sure to load all built components (e.g., jailhouse, etc.) into QEMU VM (check [this](https://dessert.unina.it:8088/runphi/environment_builder#3-load-projects)). Then, run demos as described in the following (**all commands are executed within the QEMU VM**). Make sure to run ``jailhouse disable`` before each demo.
+Make sure to load all built components (e.g., jailhouse, etc.) into QEMU VM (check [this](../../../README.md#35-load-components-to-target)). Then, run demos as described in the following (**all commands are executed within the QEMU VM**). Make sure to run ``jailhouse disable`` before each demo.
 
 When console/UART control is lost, please open a new shell and run ``./scripts/remote/ssh_connection.sh`` to get QEMU VM shell control back again.
 

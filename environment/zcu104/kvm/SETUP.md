@@ -182,19 +182,6 @@ Then booted from its SD card (written with `prepare_sd_card.sh -f` and
 `test-vg` on the card, 5.1 and 5.3 again; back to TFTP+NFS with
 `boot_mode.sh tftp`.
 
-## Known issues
-
-- A ZCU104 sometimes does not start when its power is switched on: no output
-  at all on its console. Switching the power off for about a minute and on
-  again starts it.
-- On a board whose I2C bus does not answer, U-Boot cannot read the EEPROM
-  (it then uses a random MAC address, a new one at every boot) and Linux
-  cannot probe the Ethernet controller: the PHY's reset line is on the I2C
-  GPIO expander (`tca6416_u97`), so the driver waits for it forever and the
-  NFS root never comes. `<board>.env` on the server works around it, the PHY
-  being out of reset by default:
-  `bootfixup=fdt rm /axi/ethernet@ff0e0000/mdio/ethernet-phy@c reset-gpios`.
-
 ## Platform constraints
 
 Those of kr260-kvm: GICv2 (at most 8 vCPUs per guest, no ITS), nVHE, PL011

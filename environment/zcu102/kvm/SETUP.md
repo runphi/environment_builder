@@ -123,16 +123,6 @@ Then booted from its SD card (written with `prepare_sd_card.sh -f` and
 `test-vg` on the card, 5.1 and 5.3 again; back to TFTP+NFS with
 `boot_mode.sh tftp`.
 
-## Known issues
-
-- The first `complete_sd_card.sh` on this board's card wrote a kernel that
-  read back different from the card (FAT errors in the board's `dmesg`, and
-  U-Boot: "Bad Linux ARM64 Image magic"), after the card's ext4 had reported
-  a write error once at boot. The script now compares the files as read from
-  the card. `mkdosfs -F 32 -n ZCU102BOOT` of the FAT partition on the board
-  (with `BOOT.BIN` copied back), `e2fsck -f` of the ext4 one, and the script
-  again fixed it. If it comes back, the card should be replaced.
-
 ## Platform constraints
 
 Those of kr260-kvm: GICv2 (at most 8 vCPUs per guest, no ITS), nVHE, PL011

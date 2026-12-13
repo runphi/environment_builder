@@ -272,8 +272,3 @@ and runPHI again on 2026-12-03 (runphi_manager 0fafbf2):
   reconfiguration problem (see its SETUP.md) applies to boards that have one.
 - The PMU firmware's `pmu@7ff00000`: see [Jailhouse](#jailhouse); the KV260's
   root cell overlaps it.
-- Once (2026-11-25), after a day of tests, R5 core 0 stopped running any
-  program: its cells were created, loaded and started without errors, the
-  core reported running, but it printed nothing (R5 core 1 was fine). A
-  reboot did not clear it, a power cycle did, and the same sequence of
-  cells did not bring it back. Its cause is not known.

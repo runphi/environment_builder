@@ -559,7 +559,7 @@ then install it on the board:
 
 ```sh
 # on the PC, in runphi_manager/rust_runphi
-scp -P 19500 target/aarch64-unknown-linux-gnu/release/runphi root@192.168.100.45:/root/runphi/environment_builder/environment/kria/kvm/output/rootfs/kria/root/runphi.new
+scp target/aarch64-unknown-linux-gnu/release/runphi root@192.168.100.45:/root/runphi/environment_builder/environment/kria/kvm/output/rootfs/kria/root/runphi.new
 # on the board (wait about a minute for NFS to show the new file)
 install -m 755 /root/runphi.new /usr/local/sbin/runphi && rm /root/runphi.new
 install -m 755 /usr/local/sbin/runphi /mnt/sd/usr/local/sbin/runphi    # the SD system too

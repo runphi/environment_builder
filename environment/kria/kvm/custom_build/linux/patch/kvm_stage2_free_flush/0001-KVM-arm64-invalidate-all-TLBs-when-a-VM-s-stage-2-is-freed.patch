@@ -1,4 +1,4 @@
-From: Boccolarg <uranusthebest@gmail.com>
+From: environment_builder
 Subject: [PATCH] KVM: arm64: invalidate all TLBs when a VM's stage 2 is freed
 
 kvm_free_stage2_pgd() frees a VM's stage-2 page tables without any TLB
@@ -19,10 +19,6 @@ the ARM64_WORKAROUND_SPECULATIVE_AT sequences forced on the A53. Only TLBI
 ALLE1IS does, as the rollover proves. So do the rollover's invalidation
 when a VM that has run is torn down. It costs one TLB refill on every CPU
 per VM teardown.
-
-Measurements: runphi_testing/runphi-kvm-rt-kria (README, "The cause: the
-dead guest's TLB entries"; bench/order_probe.py; kernel/ for the patches
-of the experiment).
 
 --- a/arch/arm64/kvm/mmu.c
 +++ b/arch/arm64/kvm/mmu.c

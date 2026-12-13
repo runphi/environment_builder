@@ -45,8 +45,6 @@ sudo xmutil bootfw_update -v
 
 If the new image does not boot, the board falls back to the other one. See
 https://xilinx-wiki.atlassian.net/wiki/spaces/A/pages/3020685316/Kria+SOM+Boot+Firmware+Update.
-`REMOTE_SETUP.md` describes the older lab setup (DHCP, a U-Boot with a
-built-in TFTP boot command): it is superseded by this file.
 
 ## What the configuration contains
 
@@ -444,9 +442,6 @@ Tested on the KV260 (2026-11-14, runphi_manager with its fixes of that day):
   the fork's demo cell grants: in a runPHI container it stops after
   `[RPU-0] Start!`. `rpu1-membomb` writes into R5 core 0's and the soft
   core's memory on purpose (the XMPU test).
-- `zcu104_platform_info.toml` (runphi_manager) has neither `[rcpu.<id>]`
-  sections nor `vpci_irq_base` yet: there R5 cells still take the pool's
-  memory and the ivshmem interrupt is the old fixed `ivshmem_pin`.
 
 ## Moving to Linux 6.18
 

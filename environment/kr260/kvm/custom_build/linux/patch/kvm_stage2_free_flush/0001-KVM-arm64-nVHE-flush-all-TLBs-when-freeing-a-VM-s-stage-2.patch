@@ -1,4 +1,4 @@
-From: Boccolarg <uranusthebest@gmail.com>
+From: environment_builder
 Subject: [PATCH] KVM: arm64: nVHE: flush all TLBs when freeing a VM's stage 2
 
 kvm_free_stage2_pgd() frees a VM's stage-2 page tables without any TLB
@@ -20,9 +20,8 @@ has run is freed, in nVHE mode. It costs one TLB refill on every CPU per
 VM teardown.
 
 This is the 6.18 form of kria-kvm's kvm_stage2_free_flush patch: the
-RFC version sent to kvmarm (runphi_testing/kvm-nvhe-stale-tlb/draft),
-which leaves VHE alone (it has no such effect there). Measurements:
-runphi_testing/runphi-kvm-rt-kria and runphi-kvm-rt-opi5.
+version sent as an RFC to the kvmarm list, which leaves VHE alone (it has
+no such effect there).
 
 ---
 diff --git a/arch/arm64/kvm/mmu.c b/arch/arm64/kvm/mmu.c

@@ -20,6 +20,8 @@ runPHI/rust_runphi/target/*
 
 # Session handoff notes, not part of the environment definition
 HANDOFF_*.md
+# Local notes, not part of the public documentation
+local_notes/
 # Home-directory files created by the docker build environment (HOME is the
 # checkout): .bashrc, and Go's telemetry directory (Buildroot's host-go)
 .bashrc

@@ -226,5 +226,3 @@ its ZCU104 platform files), over TFTP+NFS:
   controller) are not available on the ZCU104. The ZCU104's earlier
   environment had PicoRV32 bitstreams for an older version of the fork, not
   for its current DFX flow.
-- zcu104-kvm's known issues (a board that does not start when switched on, a
-  board whose I2C bus does not answer) apply to this environment too.
