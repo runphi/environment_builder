@@ -1,0 +1,374 @@
+From: environment_builder
+Subject: [PATCH] configs: zcu102-omnv: the KV260 root cell on the ZCU102, no FPGA base design
+
+The fork's ZCU102 Omnivisor root cell is an old configuration (made for
+testing on QEMU) that the fork no longer maintains: no R5 cores' devices
+(rcpu_devices), no FPGA settings, the ivshmem regions at 0x60000000, which
+no DT reserves.
+
+Now it is the fork's KV260 root cell (zynqmp-kv260-omnv.c), the maintained
+one, which the demo cells and runPHI's platform files follow, with the
+ZCU102's differences:
+
+- the debug console on UART0 (0xff000000), the ZCU102's console (the KV260's
+  is UART1);
+- the FPGA base design: none (empty name, which the driver skips at
+  "jailhouse enable"), the Omnivisor has no DFX design for the ZCU102;
+- the name, ZynqMP-ZCU102.
+
+The rest is the same SoC and the same memory layout: 2 GB at 0 and 2 GB at
+0x800000000 (the K26 SOM's layout too), the hypervisor at 0x7f000000 (16 MB)
+and the ivshmem regions at 0x7e000000, the jailhouse@7e000000 reservation of
+the DT (system_omnv.dts; the ZCU102's DT has no PMU firmware region at
+0x7ff00000, unlike the K26 SOM's), the R5 cores and their TCMs, the MMIO,
+the SMMU stream IDs, the QoS devices.
+
+---
+diff --git a/configs/arm64/zynqmp-zcu102-omnv.c b/configs/arm64/zynqmp-zcu102-omnv.c
+--- a/configs/arm64/zynqmp-zcu102-omnv.c
++++ b/configs/arm64/zynqmp-zcu102-omnv.c
+@@ -1,17 +1,27 @@
+ /*
+  * Jailhouse, a Linux-based partitioning hypervisor
+  *
+- * Configuration for Xilinx ZynqMP ZCU102 eval board
++ * Configuration for Xilinx ZynqMP ZCU102 board Omnivisor enabled
++ * (the KV260 root cell, zynqmp-kv260-omnv.c, on the ZCU102)
+  *
+- * Copyright (c) Siemens AG, 2016
++ * Copyright (C) Daniele Ottaviano, 2024
+  *
+  * Authors:
+- *  Jan Kiszka <jan.kiszka@siemens.com>
+- *
++ *  Daniele Ottaviano <danieleottaviano97@gmail.com>
++ * 
+  * This work is licensed under the terms of the GNU GPL, version 2.  See
+  * the COPYING file in the top-level directory.
+  *
+- * Reservation via device tree: 0x800000000..0x83fffffff
++ * Reservation via device tree: 
++ * 	reserved-memory {
++ *		#address-cells = <2>;
++ *		#size-cells = <2>;
++ *		ranges;
++ *		jailhouse_reserved: jailhouse@7e000000 {
++ *			no-map;
++ *			reg = <0x0 0x7e000000 0x0 0x2000000>;
++ *		}; 
++ *	};
+  */
+ 
+ #include <jailhouse/types.h>
+@@ -23,10 +33,11 @@
+ 	struct jailhouse_system header;
+ 	__u64 cpus[1];
+ 	__u64 rcpus[1];
+-	struct jailhouse_memory mem_regions[25];
++	__u64 fpga_regions[1];
++	struct jailhouse_memory mem_regions[15];
+ 	struct jailhouse_irqchip irqchips[1];
+ 	struct jailhouse_pci_device pci_devices[2];
+-	union jailhouse_stream_id stream_ids[3];
++	union jailhouse_stream_id stream_ids[7];
+ 	struct jailhouse_qos_device qos_devices[35];
+ 	struct jailhouse_rcpu_device rcpu_devices[2];
+ } __attribute__((packed)) config = {
+@@ -40,6 +51,7 @@
+ 			.size =       0x01000000,
+ 		},
+ 		.debug_console = {
++			/* UART0, the ZCU102's console (the KV260's is UART1) */
+ 			.address = 0xff000000,
+ 			.size = 0x1000,
+ 			.type = JAILHOUSE_CON_TYPE_XUARTPS,
+@@ -51,10 +63,8 @@
+ 			.pci_mmconfig_end_bus = 0,
+ 
+ 			.pci_is_virtual = 1,
+-			.pci_domain = -1,
++			.pci_domain = 1,
+ 			.color = {
+-				/* in debug mode, the way_size is autodetected
+-				 * if it is not specified */
+ 				.way_size = 0x10000,
+ 				.root_map_offset = 0x0C000000000,
+ 			},
+@@ -97,13 +107,21 @@
+ 				/* 1MiB Aperture */
+ 				.nic_size = 0x100000,
+ 			},
++			.fpga = {
++				/* no DFX design for the ZCU102: no base design at enable */
++				.fpga_base_bitstream = "",
++				.fpga_base_addr = 0x80000000,				// FPGA base address
++				.fpga_flags = JAILHOUSE_FPGA_FULL, 			// flags for the FPGA base
++				.fpga_max_regions = 3,						// there will be 3 reconfigurable regions
++			},
+ 		},
+ 
+ 		.root_cell = {
+ 			.name = "ZynqMP-ZCU102",
+ 
+ 			.cpu_set_size = sizeof(config.cpus),
+-			.rcpu_set_size = sizeof(config.rcpus),
++			.rcpu_set_size = sizeof(config.rcpus), 
++			.fpga_regions_size = sizeof(config.fpga_regions),
+ 			.num_memory_regions = ARRAY_SIZE(config.mem_regions),
+ 			.num_irqchips = ARRAY_SIZE(config.irqchips),
+ 			.num_pci_devices = ARRAY_SIZE(config.pci_devices),
+@@ -122,15 +140,26 @@
+ 		0x3, // RPU0, RPU1
+ 	},
+ 
++	.fpga_regions = {
++		0x7, // 3 FPGA regions
++	},
++
+ 	.mem_regions = {
+ 		/* IVSHMEM shared memory region for 0001:00:00.0 */
+-		JAILHOUSE_SHMEM_NET_REGIONS(0x060000000, 0),
++		JAILHOUSE_SHMEM_NET_REGIONS(0x07e000000, 0),
+ 		/* IVSHMEM shared memory region for 0001:00:01.0 */
+-		JAILHOUSE_SHMEM_NET_REGIONS(0x060100000, 0),
+-		/* MMIO low (permissive) */ {
++		JAILHOUSE_SHMEM_NET_REGIONS(0x07e100000, 0),
++		/* FPGA configuration ports */ {
++			.phys_start = 0x80000000,
++			.virt_start = 0x80000000,
++			.size = 0x20000000,
++			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
++				JAILHOUSE_MEM_IO,
++		},
++		/* MMIO (permissive) */ {
+ 			.phys_start = 0xfd000000,
+ 			.virt_start = 0xfd000000,
+-			.size =	      0x00800000,
++			.size =	      0x03000000,
+ 			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
+ 				JAILHOUSE_MEM_IO,
+ 		},
+@@ -144,7 +173,7 @@
+ 		/* RAM */ {
+ 			.phys_start = 0x0,
+ 			.virt_start = 0x0,
+-			.size = 0x7f000000,
++			.size = 0x7e000000,
+ 			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
+ 				JAILHOUSE_MEM_EXECUTE,
+ 		},
+@@ -166,44 +195,9 @@
+ 			.phys_start = 0xffe00000,
+ 			.virt_start = 0xffe00000,
+ 			.size = 0xC0000,
+-			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE | JAILHOUSE_MEM_EXECUTE,
+-		},
+-
+-		/* DDR 0 region for the R5 */ {
+-			.phys_start = 0x3ed00000,
+-			.virt_start = 0x3ed00000,
+-			.size = 0x100000,
+-			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE | JAILHOUSE_MEM_EXECUTE,
+-		},
+-
+-		/* DDR 1 region for the R5 */ {
+-			.phys_start = 0x3ed40000,
+-			.virt_start = 0x3ed40000,
+-			.size = 0x100000,
+-			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE | JAILHOUSE_MEM_EXECUTE,
+-		},
+-
+-		/* proc 0 region for the R5 */ {
+-			.phys_start = 0xff9a0100,
+-			.virt_start = 0xff9a0100,
+-			.size = 0x100,
+-			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE | JAILHOUSE_MEM_EXECUTE,
+-		},
+-
+-		/* proc 1 region for the R5 */ {
+-			.phys_start = 0xff9a0200,
+-			.virt_start = 0xff9a0200,
+-			.size = 0x100,
+-			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE | JAILHOUSE_MEM_EXECUTE,
+-		},
+-
+-		/* VirtIO PCIe devices (for 9pfs) */ {
+-			.phys_start = 0x600000000,
+-			.virt_start = 0x600000000,
+-			.size = 0x10000000,  /* 256MB for VirtIO devices */
+-			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
+-				JAILHOUSE_MEM_IO,
+-		},
++			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE | 
++				JAILHOUSE_MEM_EXECUTE,
++		},	
+ 	},
+ 
+ 	.irqchips = {
+@@ -252,9 +246,28 @@
+ 			.mmu500.id = 0x870,
+ 			.mmu500.mask_out = 0xf,
+ 		},
++		/* FPGA */
++		{
++			.mmu500.id = 0xe80, 	 // [14:10] TBU3 ID , [9:0] FPGA Master Stream-ID HP0: 0000 1110 10xx xxxx 
++			.mmu500.mask_out = 0x3f, // Mask out bits 0..5
++		},
++		{
++			.mmu500.id = 0x12c0, 	 // [14:10] TBU4 ID , [9:0] FPGA Master Stream-ID HP1: 0001 0010 11xx xxxx 
++			.mmu500.mask_out = 0x3f, // Mask out bits 0..5
++		},
++		{
++			.mmu500.id = 0x1300, 	 // [14:10] TBU4 ID , [9:0] FPGA Master Stream-ID HP2: 0001 0011 00xx xxxx 
++			.mmu500.mask_out = 0x3f, // Mask out bits 0..5
++		},
++		{
++			.mmu500.id = 0x1740, 	 // [14:10] TBU5 ID , [9:0] FPGA Master Stream-ID HP3: 0001 0111 01xx xxxx 
++			.mmu500.mask_out = 0x3f, // Mask out bits 0..5
++		},
+ 	},
+ 
+ 	.qos_devices = {
++
++		/* Peripherials in LPD with QoS Support */
+ 		{
+ 			.name = "rpu0",
+ 			.flags = (FLAGS_HAS_REGUL),
+@@ -274,10 +287,114 @@
+ 		},
+ 
+ 		{
++			.name = "afifm6",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_AFIFM6_BASE,
++		},
++
++		{
++			.name = "dap",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_DAP_BASE,
++		},
++
++		{
++			.name = "usb0",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_USB0_BASE,
++		},
++
++		{
++			.name = "usb1",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_USB1_BASE,
++		},
++
++		{
++			.name = "intiou",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTIOU_BASE,
++		},
++
++		{
++			.name = "intcsupmu",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTCSUPMU_BASE,
++		},
++
++		{
++			.name = "intlpdinbound",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTLPDINBOUND_BASE,
++		},
++
++		{
++			.name = "intlpdocm",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTLPDOCM_BASE,
++		},
++
++		{
++			.name = "ib5",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_IB5_BASE,
++		},
++
++		{
++			.name = "ib6",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_IB6_BASE,
++		},
++		
++		{
++			.name = "ib8",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_IB8_BASE,
++		},
++
++		{
++			.name = "ib0",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_IB0_BASE,
++		},
++
++		{
++			.name = "ib11",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_IB5_BASE,
++		},
++
++		{
++			.name = "ib12",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_IB5_BASE,
++		},
++		
++		/* Peripherials in FPD with QoS Support */	
++		{
++			.name = "intfpdcci",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTFPDCCI_BASE,
++		},
++
++		{
++			.name = "intfpdsmmutbu3",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTFPDSMMUTBU3_BASE,
++		},
++
++		{
++			.name = "intfpdsmmutbu4",
++			.flags = (FLAGS_HAS_REGUL),
++			.base = M_INTFPDSMMUTBU4_BASE,
++		},
++
++		{
+ 			.name = "afifm0",
+ 			.flags = (FLAGS_HAS_REGUL),
+ 			.base = M_AFIFM0_BASE,
+ 		},
++
+ 		{
+ 			.name = "afifm1",
+ 			.flags = (FLAGS_HAS_REGUL),
+@@ -291,7 +408,7 @@
+ 		},
+ 
+ 		{
+-			.name = "smmutbu5",
++			.name = "intfpdsmmutbu5",
+ 			.flags = (FLAGS_HAS_REGUL),
+ 			.base = M_INITFPDSMMUTBU5_BASE,
+ 		},
+@@ -355,6 +472,7 @@
+ 			.flags = (FLAGS_HAS_REGUL),
+ 			.base = ISS_IB2_BASE,
+ 		},
++		
+ 		{
+ 			.name = "issib6",
+ 			.flags = (FLAGS_HAS_REGUL),
+@@ -374,4 +492,5 @@
+ 			.compatible = "xlnx,zynqmp-r5-remoteproc",
+ 		},
+ 	},
++
+ };

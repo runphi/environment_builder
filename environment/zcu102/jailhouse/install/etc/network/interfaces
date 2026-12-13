@@ -1,0 +1,13 @@
+# The board's address is the only one, and the same in both boot modes; there
+# is no DHCP client (the DNS server is in /etc/resolv.conf). The kernel
+# configures eth0 at boot from the ip= argument that the boot scripts give it
+# (with an NFS root it must: the root filesystem is on the network). The
+# address comes from board.txt on the SD card's FAT partition, as on the
+# ZCU104s (zcu104-kvm): ifup leaves eth0 alone.
+#
+# eth0 is the ZCU102's PS GEM3 (ethernet@ff0e0000), its PS Ethernet port.
+# The root cell keeps it when Jailhouse is enabled; the ivshmem-net links of
+# the Linux demo cell and of runPHI's cells come after it (eth1, eth2).
+
+auto lo
+iface lo inet loopback

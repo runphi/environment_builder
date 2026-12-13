@@ -1,21 +1,23 @@
 #!/bin/bash
 
-# Default cell configuration
+# The cell configuration. The fork has only the Omnivisor root cell for the
+# ZCU102 (no plain zynqmp-zcu102.c): it is used with or without -o.
 PLATFORM="zynqmp-zcu102"
 
 # Check for input parameter
-if [ "$1" == "-o" ] || [ "$1" == "--omnv" ]; then
-       ROOT_CELL="${PLATFORM}-omnv.cell"
-elif [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
+if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
        echo "Usage: $0 [-o | --omnv] [-h | --help]"
-       echo "  -o, --omnv    Use the OMNV cell configuration"
+       echo "  -o, --omnv    Use the OMNV cell configuration (the only one of the ZCU102)"
        echo "  -h, --help    Display this help message"
        exit 0
-else
-       ROOT_CELL="${PLATFORM}.cell"
 fi
+ROOT_CELL="${PLATFORM}-omnv.cell"
 
 echo "Using root cell configuration: ${ROOT_CELL}"
+
+# The ZCU102's Omnivisor root cell (configs/arm64/zynqmp-zcu102-omnv.c, as patched by
+# environment_builder) loads no FPGA base design at enable time: there is no DFX
+# design of the Omnivisor for the ZCU102 (the KV260's root cell loads dfx_wrapper.bit).
 
 # Check if the firmware directory exists
 if [ -d "/lib/firmware" ]; then
