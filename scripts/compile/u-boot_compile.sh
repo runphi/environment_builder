@@ -45,7 +45,10 @@ PLATFORM="xilinx_zynqmp_virt_defconfig"
 # IF zcu102 (sudo apt-et install libgnutls28-dev)
 # export BL31=/home/environment/zcu102/jailhouse/output/boot/bl31.elf
 #echo 'CONFIG_BOOTCOMMAND="if dhcp ${scriptaddr} kria/boot.scr; then source ${scriptaddr}; fi"' >> ${uboot_dir}/.config
-make -C "${uboot_dir}"  -j"$(nproc)"
+# UBOOT_MAKE_ARGS (environment configuration): variables and targets for make,
+# e.g. "NO_PYTHON=1 u-boot.elf" (only U-Boot proper, without binman's images,
+# which need pylibfdt, so swig); default: all of the configuration's images.
+make -C "${uboot_dir}"  -j"$(nproc)" ${UBOOT_MAKE_ARGS}
 if [[ $? -ne 0 ]]; then
   echo "ERROR: The make command failed during the compilation of U-boot"
   exit 1

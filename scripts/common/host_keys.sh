@@ -11,9 +11,13 @@
 # client asks for them (-R), so the set lives in the NFS roots themselves:
 # these helpers copy it between the NFS roots of a target.
 
+# With several boards per target (BOARDS, set_environment.sh), each board has
+# its own set: HOST_KEYS_BOARD names the board whose NFS roots these helpers
+# work on (output/rootfs/<board>); unset, the target's only board.
+
 # host_key_dir <target> <backend>: /etc/dropbear of the environment's NFS root
 host_key_dir() {
-  echo "${environment_dir}/$1/$2/output/rootfs/$1/etc/dropbear"
+  echo "${environment_dir}/$1/$2/output/rootfs/${HOST_KEYS_BOARD:-$1}/etc/dropbear"
 }
 
 # host_key_files <dir>: the host key files in <dir>, if it is a directory (a

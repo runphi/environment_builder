@@ -27,6 +27,7 @@ usage() {
     [-f force re-extraction of the tarball over an existing rootfs]\r\n \
     [-o only re-apply the install overlay, do not touch the tarball]\r\n \
     [-k <backend> give it the ssh host keys of <target>-<backend>, replacing its own of those types]\r\n \
+    [-n <board> a target with several boards (BOARDS): the NFS root of <board>, output/rootfs/<board>]\r\n \
     [-t <target>]\r\n \
     [-b <backend>]\r\n \
     [-h help]" 1>&2
@@ -43,8 +44,11 @@ FORCE=0
 OVERLAY_ONLY=0
 KEY_SOURCE=""
 
-while getopts "fok:t:b:h" o; do
+while getopts "fok:n:t:b:h" o; do
   case "${o}" in
+  n)
+    export BOARD=${OPTARG}
+    ;;
   k)
     KEY_SOURCE=${OPTARG}
     ;;
@@ -73,7 +77,7 @@ shift $((OPTIND - 1))
 # Set the Environment
 source "${script_dir}"/common/set_environment.sh "${TARGET}" "${BACKEND}"
 
-NFS_ROOT="${rootfs_dir}/${TARGET}"
+NFS_ROOT="${nfs_rootfs_dir}"
 ROOTFS_TAR="${rootfs_dir}/rootfs.tar"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -123,7 +127,7 @@ else
 fi
 
 # The board's ssh host keys (see the header)
-install_board_host_keys "${TARGET}" "${BACKEND}" "${KEY_SOURCE}"
+HOST_KEYS_BOARD=${board_name} install_board_host_keys "${TARGET}" "${BACKEND}" "${KEY_SOURCE}"
 KEYS_STATUS=$?
 
 echo ""

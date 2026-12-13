@@ -6,10 +6,20 @@
 # The card must already have two partitions, which are reformatted:
 #   1: FAT32, label <TARGET>BOOT (upper case): Image, system.dtb, boot_sd.scr,
 #      boot_tftp.scr (switch_backend.sh -g) and boot.scr, a copy of one of the
-#      two (-m), which U-Boot's distro boot runs;
+#      two (-m), which U-Boot's distro boot runs; BOOT.BIN, if the environment
+#      builds it (BOOTGEN_BUILD: a board that boots its firmware from the
+#      card); board.txt, for a target with several boards (BOARDS): which
+#      board the card is for (-n) and its address, "board=<name>" and
+#      "ipaddr=<IP>", which the boot scripts read;
 #   2: ext4, label <target>root: the rootfs (the buildroot tarball plus the
 #      install overlay, as setup_nfs_rootfs.sh makes the NFS root), with an
 #      empty /runphi directory for the board's local data.
+# With -f (firmware only) the card gets only what the board needs to boot over
+# the network: BOOT.BIN, the network boot script (as boot.scr) and board.txt on
+# the FAT partition, and an empty ext4 partition with its label. The board
+# then boots the environment that the server selects; the card's own system
+# (kernel, DTB, boot_sd.scr, the rootfs) can be added later, from the board.
+#
 # Create them with any partitioning tool first, e.g. (as root)
 #   echo -e 'start=2048, size=1G, type=c, bootable\ntype=83' | sfdisk /dev/sdX
 #
@@ -31,6 +41,8 @@ usage() {
   This script writes the SD card of <target> from the outputs of <target>-<backend>:\r\n \
     -d <disk> the card (e.g. /dev/sdX or /dev/mmcblk0), with two partitions\r\n \
     [-m sd|tftp boot mode of the card: boot.scr is boot_sd.scr or boot_tftp.scr (default tftp)]\r\n \
+    [-f firmware only: BOOT.BIN, boot_tftp.scr and board.txt, an empty ext4 partition (network boot)]\r\n \
+    [-n <board> a target with several boards (BOARDS): the board the card is for (default: the first)]\r\n \
     [-y do not ask for confirmation]\r\n \
     [-t <target>]\r\n \
     [-b <backend>]\r\n \
@@ -45,14 +57,21 @@ source "${script_dir}"/common/common.sh
 
 DISK=""
 MODE="tftp"
+FIRMWARE_ONLY=0
 ASSUME_YES=0
-while getopts "d:m:yt:b:h" o; do
+while getopts "d:m:n:fyt:b:h" o; do
   case "${o}" in
   d)
     DISK=${OPTARG}
     ;;
   m)
     MODE=${OPTARG}
+    ;;
+  n)
+    export BOARD=${OPTARG}
+    ;;
+  f)
+    FIRMWARE_ONLY=1
     ;;
   y)
     ASSUME_YES=1
@@ -75,6 +94,10 @@ shift $((OPTIND - 1))
 
 [[ -n "${DISK}" ]] || usage
 [[ "${MODE}" == sd || "${MODE}" == tftp ]] || usage
+if [[ ${FIRMWARE_ONLY} -eq 1 && "${MODE}" != tftp ]]; then
+  echo "ERROR: -f writes no system to boot from the card: the mode is tftp"
+  exit 1
+fi
 
 # Set the Environment
 source "${script_dir}"/common/set_environment.sh "${TARGET}" "${BACKEND}"
@@ -116,7 +139,14 @@ fi
 # The files
 ROOTFS_TAR="${rootfs_dir}/rootfs.tar"
 FAT_FILES=("${boot_dir}/Image" "${boot_dir}/system.dtb" "${boot_dir}/boot_sd.scr" "${boot_dir}/boot_tftp.scr")
-for f in "${ROOTFS_TAR}" "${FAT_FILES[@]}"; do
+if [[ ${FIRMWARE_ONLY} -eq 1 ]]; then
+  FAT_FILES=("${boot_dir}/boot_tftp.scr")
+  ROOTFS_TAR=""
+fi
+if [[ ${BOOTGEN_BUILD,,} =~ ^y(es)?$ ]]; then
+  FAT_FILES+=("${boot_dir}/BOOT.BIN")
+fi
+for f in ${ROOTFS_TAR:+"${ROOTFS_TAR}"} "${FAT_FILES[@]}"; do
   if [[ ! -f "${f}" ]]; then
     echo "ERROR: ${f} not found"
     case "${f}" in
@@ -129,8 +159,13 @@ for f in "${ROOTFS_TAR}" "${FAT_FILES[@]}"; do
 done
 
 echo "Card:   ${DISK} ($(lsblk -dno SIZE,MODEL "${DISK}" 2>/dev/null | xargs))"
+[[ ${#BOARDS[@]} -gt 0 ]] && echo "  for board ${board_name} (${IP}): board.txt"
 echo "  ${PART1}: FAT32 ${BOOT_LABEL}: $(for f in "${FAT_FILES[@]}"; do basename "${f}"; done | xargs), boot.scr = boot_${MODE}.scr"
-echo "  ${PART2}: ext4 ${ROOT_LABEL}: ${ROOTFS_TAR#"${project_dir}/"} + ${install_dir#"${project_dir}/"}"
+if [[ ${FIRMWARE_ONLY} -eq 1 ]]; then
+  echo "  ${PART2}: ext4 ${ROOT_LABEL}: empty (firmware only)"
+else
+  echo "  ${PART2}: ext4 ${ROOT_LABEL}: ${ROOTFS_TAR#"${project_dir}/"} + ${install_dir#"${project_dir}/"}"
+fi
 if [[ ${ASSUME_YES} -eq 0 ]]; then
   read -r -p "Everything on ${PART1} and ${PART2} will be lost. Continue? (y/n): " answer
   [[ "${answer,,}" =~ ^y(es)?$ ]] || exit 1
@@ -138,6 +173,10 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
+if [[ ${#BOARDS[@]} -gt 0 ]]; then
+  printf 'board=%s\nipaddr=%s\n' "${board_name}" "${IP}" >"${work}/board.txt"
+  FAT_FILES+=("${work}/board.txt")
+fi
 
 # ---------- partition 1: FAT32 ----------
 echo "Formatting ${PART1} (FAT32, ${BOOT_LABEL}) ..."
@@ -168,6 +207,14 @@ echo "  written and verified: $(mdir -b -i "${PART1}" :: | xargs -n1 basename | 
 # Inside one fakeroot session: extract the tarball, apply the install overlay
 # with root ownership and without group/other write permission (as
 # setup_nfs_rootfs.sh does, for dropbear), create the filesystem from it.
+if [[ ${FIRMWARE_ONLY} -eq 1 ]]; then
+  echo "Creating ${PART2} (ext4, ${ROOT_LABEL}), empty ..."
+  mkdir -p "${work}/rootfs/runphi"
+  mke2fs -q -F -t ext4 -L "${ROOT_LABEL}" -d "${work}/rootfs" "${PART2}" || {
+    echo "ERROR: creating the ext4 filesystem failed"
+    exit 1
+  }
+else
 echo "Creating ${PART2} (ext4, ${ROOT_LABEL}) from the rootfs ..."
 mkdir -p "${work}/rootfs"
 fakeroot -- bash -c '
@@ -180,6 +227,7 @@ fakeroot -- bash -c '
   echo "ERROR: creating the ext4 filesystem failed"
   exit 1
 }
+fi
 sync
 e2fsck -fn "${PART2}" >"${work}/e2fsck.log" 2>&1 || {
   cat "${work}/e2fsck.log"
@@ -189,4 +237,4 @@ e2fsck -fn "${PART2}" >"${work}/e2fsck.log" 2>&1 || {
 echo "  $(tail -1 "${work}/e2fsck.log")"
 
 echo ""
-echo "SD card ready: the board boots $([[ ${MODE} == tftp ]] && echo "the environment that ${TARGET}.scr on the TFTP server selects, else boot_sd.scr" || echo "from the card (boot_sd.scr)")"
+echo "SD card ready: the board boots $([[ ${MODE} == tftp ]] && echo "the environment that ${board_name}.scr on the TFTP server selects, else boot_sd.scr" || echo "from the card (boot_sd.scr)")"

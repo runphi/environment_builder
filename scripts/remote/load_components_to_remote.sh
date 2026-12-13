@@ -9,6 +9,7 @@ usage() {
     [-g load the guest kernel of the test images (kvm and xen backends)]\r\n \
     [-t <target>]\r\n \
     [-b <backend>]\r\n \
+    [-n <board> a target with several boards (BOARDS): load to <board> (default: the first)]\r\n \
     [-p <runPHI_manager_path> (required with -r or -a)]\r\n \
     [-h help]" 1>&2
   exit 1
@@ -24,7 +25,7 @@ R=0
 G=0
 A=0
 
-while getopts "jragt:b:p:h" o; do
+while getopts "jragn:t:b:p:h" o; do
   case "${o}" in
   j)
     J=1
@@ -40,6 +41,9 @@ while getopts "jragt:b:p:h" o; do
     ;;
   g)
     G=1
+    ;;
+  n)
+    export BOARD=${OPTARG}
     ;;
   t)
     TARGET=${OPTARG}

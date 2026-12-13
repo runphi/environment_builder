@@ -132,7 +132,38 @@ custom_jailhouse_inmate_demos_dir=${custom_jailhouse_dir}/inmates/demos
 bootgen_dir=${build_dir}/bootgen
 
 ## SETUP THE SPECIFIC TARGET ##
+BOARDS=()
 source ${environment_cfgs_dir}/${TARGET}-${BACKEND}.sh
+
+## BOARDS ##
+# A target with several boards lists them in its environment configurations,
+# BOARDS=("<name> <IP>" ...). BOARD (environment variable; -n of the remote
+# scripts) chooses one, by default the first: IP becomes its address. Each
+# board has its own NFS root, output/rootfs/<name>, and its own selection on
+# the server, tftpboot/<name>.scr (switch_backend.sh). Without BOARDS the
+# target has one board, named after the target, at IP.
+board_name=${BOARD:-}
+if [[ ${#BOARDS[@]} -gt 0 ]]; then
+  [[ -z "${board_name}" ]] && board_name=${BOARDS[0]%% *}
+  board_ip=""
+  for _board in "${BOARDS[@]}"; do
+    [[ "${_board%% *}" == "${board_name}" ]] && board_ip=${_board##* }
+  done
+  unset _board
+  if [[ -z "${board_ip}" ]]; then
+    echo "ERROR: ${TARGET}-${BACKEND} has no board ${board_name} (BOARDS: ${BOARDS[*]%% *})"
+    exit 1
+  fi
+  IP=${board_ip}
+else
+  if [[ -n "${board_name}" && "${board_name}" != "${TARGET}" ]]; then
+    echo "ERROR: ${TARGET}-${BACKEND} has one board, ${TARGET} (no BOARDS), not ${board_name}"
+    exit 1
+  fi
+  board_name=${TARGET}
+fi
+# The board's NFS root filesystem
+nfs_rootfs_dir=${rootfs_dir}/${board_name}
 
 # QEMU binary: the one built in ${qemu_dir} if QEMU_BUILD="y", the host's otherwise
 if [[ ${QEMU_BUILD,,} =~ ^y(es)?$ ]]; then

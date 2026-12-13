@@ -48,4 +48,7 @@ echo "BOOTGEN has been successfully compiled"
 
 # Use bootgen to generate BOOT.BIN for the target
 cd "${boot_dir}" || exit 1
-"${bootgen_dir}"/bootgen -arch "${PLATFORM}" -image bootgen.bif -w -o BOOT.BIN
+# The binary: bootgen/ (older releases) or bootgen/build/bin/ (2026 and later)
+bootgen_bin="${bootgen_dir}"/bootgen
+[[ -x "${bootgen_bin}" ]] || bootgen_bin="${bootgen_dir}"/build/bin/bootgen
+"${bootgen_bin}" -arch "${PLATFORM}" -image bootgen.bif -w -o BOOT.BIN
