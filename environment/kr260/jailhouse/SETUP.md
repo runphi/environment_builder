@@ -12,7 +12,7 @@ the SD card, kr260-kvm on the SD card as the fallback.
 
 | Component | Built | Notes |
 |---|---|---|
-| Firmware (FSBL, PMUFW, U-Boot) | no | the KR260's own QSPI firmware (Xilinx's 2022.1 Kria SOM firmware) |
+| Firmware (FSBL, PMUFW, U-Boot) | no | AMD's Kria SOM boot firmware 1.06 (2025.2, U-Boot 2025.01), in the QSPI with the fork's BL31, see [Firmware](#firmware) |
 | TF-A (Omnivisor fork, `6fca8a86e`) | yes | `bl31.elf`, put into the QSPI image, see [Firmware](#firmware) |
 | Linux (`xlnx_rebase_v6.1_LTS`, 6.1.70) | yes | kria-jailhouse's: `jailhouse_kr260_isolcpu_kernel_defconfig`, PREEMPT_RT, patches `jailhouse_enable`, `omnivisor`, `preempt_rt`, `omnv_fpga_rproc` |
 | Buildroot 2026.08.1 | yes | `jailhouse_kr260_buildroot_defconfig`: kria-jailhouse's with the hostname `kr260-jailhouse` and this overlay |
@@ -37,24 +37,36 @@ registers, BL31's mappings widened to those registers, and its console moved to
 UART1. Without it Jailhouse and the R5 cells run, but not the XMPU and QoS
 features.
 
-The KR260's QSPI holds Xilinx's 2022.1 Kria SOM firmware (FSBL, PMU firmware,
-BL31 v2.6 `145c616`, U-Boot `2022.01-g14ce5558`). `output/boot/BOOT.BIN` is
-that image with only its BL31 replaced by the fork's, everything else
-byte-identical (also what kr260-kvm and kr260-xen boot with):
+`output/boot/BOOT.BIN` is AMD's Kria SOM boot firmware 1.06 for the K26
+Starter Kits (FSBL and PMU firmware 2025.2, TF-A 2.12, U-Boot
+`2025.01-g5e0d8abc7e09`, the SOM and carrier device trees) with only its BL31
+replaced by the fork's, everything else byte-identical. kr260-kvm and
+kr260-xen boot with it too. AMD publishes the boot firmware on its wiki page
+"Kria SOM Boot Firmware Update"; release 1.06 is also in Ubuntu's
+`kria-k26-bootfw` package, version 1.6, of `ppa:ubuntu-xilinx/default`, as
+`lib/firmware/xilinx/bootfw/BOOT-k26-smk-v1.06.bin`:
 
 ```sh
-# on the board (any environment), read the running image (A here)
-dd if=/dev/mtd6 of=/tmp/imageA.bin bs=64k   # "Image A (FSBL, PMU, ATF, U-Boot)" in /proc/mtd
-# on the build machine
+dpkg-deb -x kria-k26-bootfw_1.6ubuntu1~24.04.1_all.deb fw/   # or the file from AMD's wiki
 ./scripts/compile/atf_compile.sh -t kr260 -b jailhouse     # output/boot/bl31.elf
-./scripts/compile/zynqmp_bootbin.py info imageA.bin
-./scripts/compile/zynqmp_bootbin.py replace imageA.bin bl31.elf environment/kr260/jailhouse/output/boot/bl31.elf -o environment/kr260/jailhouse/output/boot/BOOT.BIN
+./scripts/compile/zynqmp_bootbin.py info fw/lib/firmware/xilinx/bootfw/BOOT-k26-smk-v1.06.bin
+./scripts/compile/zynqmp_bootbin.py replace fw/lib/firmware/xilinx/bootfw/BOOT-k26-smk-v1.06.bin arm-trusted-firmware.elf environment/kr260/jailhouse/output/boot/bl31.elf -o environment/kr260/jailhouse/output/boot/BOOT.BIN
 ```
 
-`zynqmp_bootbin.py replace` puts the new BL31 where the old one was (it fits),
-rewrites only that partition's header and checks that the rest is unchanged.
-The tracked `BOOT.BIN` is the result for the KR260's 2022.1 image A
-(`XilinxSOM_BootFW_20220603`).
+bootgen makes one partition per loadable segment of an ELF: 1.06's TF-A is
+two, its code at 0xfffea000 and its read-write data at 0xffff3000. The fork's
+BL31 is one segment that covers both addresses, so `zynqmp_bootbin.py
+replace` makes the two partitions one, with the fork's BL31 where the old
+ones were (it fits), and checks that every other partition is unchanged. The
+tracked `BOOT.BIN` is the result for `BOOT-k26-smk-v1.06.bin` (version
+`1-20251115173103`, sha256
+`b6b1d0f52c6a505d50d2b2a0ff63f3e5087b5bb225d95615bb7faaf81d905d49`).
+
+An older Kria boot firmware takes the same steps; the image can be read from
+the board, e.g. `dd if=/dev/mtd6 of=/tmp/imageA.bin bs=64k` (`Image A (FSBL,
+PMU, ATF, U-Boot)` in `/proc/mtd`). In Xilinx's 2022.1 one
+(`XilinxSOM_BootFW_20220603`, U-Boot 2022.01) the TF-A partition is
+`bl31.elf`, and the three KR260 environments boot with that one too.
 
 It is flashed from the board's Linux (python3, no `xmutil` needed) with
 `scripts/remote/kria_bootfw_update.py`, which does what Xilinx's
@@ -69,13 +81,12 @@ scp -O scripts/remote/kria_bootfw_update.py environment/kr260/jailhouse/output/b
 python3 /tmp/kria_bootfw_update.py -p              # A/B state, what each image holds
 python3 /tmp/kria_bootfw_update.py -i /tmp/BOOT.BIN
 # power-cycle (a reboot may restart the running image); the console shows
-#   MultiBootOffset: 0x1F0 (image B) ... BL31: v2.8(release):6fca8a86e ... OMNIVISOR PATCH
+#   MultiBootOffset: 0x40 (image A; 0x1F0 for image B), Release 2025.2,
+#   BL31: v2.8(release):6fca8a86e ... OMNIVISOR PATCH, U-Boot 2025.01-g5e0d8abc7e09
 python3 /tmp/kria_bootfw_update.py -v              # keep it: mark the running image bootable
 ```
 
-The other image keeps Xilinx's firmware as the fallback. All the KR260's
-environments boot with this BOOT.BIN (kr260-kvm and kr260-xen were tested on
-it).
+The other image keeps the previous firmware as the fallback.
 
 ## What the configuration contains
 
@@ -239,11 +250,17 @@ cells, the Linux demo cell (two CPUs) over `eth2` (24 pings), runPHI's set
 (the two A53 cells with network and the two R5 cells at once, the refusals,
 a cell without network, runc, `state.toml` back to its initial values),
 `jailhouse disable`, cyclictest (max 9-12 us), with the same results; patch
-0006 reported one merged SGI, from the same sender.
+0006 reported one merged SGI, from the same sender. These tests ran with the
+2022.1 firmware and the fork's BL31. With the 1.06 one (`output/boot/BOOT.BIN`
+since 2026-12-14), the boot, the root cell, the demo cells, the Linux demo
+cell (12 pings) and runPHI's A53 cell with network with the two R5 cells
+(FreeRTOS on core 0) at once, `state.toml` back to the same free resources,
+and `jailhouse disable` gave the same results.
 
-- the QSPI's image B is `output/boot/BOOT.BIN` (`MultiBootOffset: 0x1F0`,
-  `BL31: v2.8(release):6fca8a86e`, `OMNIVISOR PATCH`), image A Xilinx's
-  firmware; kr260-kvm and kr260-xen boot with it as well
+- the QSPI's image A is `output/boot/BOOT.BIN` (`MultiBootOffset: 0x40`,
+  `BL31: v2.8(release):6fca8a86e`, `OMNIVISOR PATCH`, U-Boot 2025.01), image
+  B the 2022.1 firmware with the fork's BL31; kr260-kvm and kr260-xen boot
+  with both
 - the board boots kr260-jailhouse over TFTP+NFS (6.1.70-rt21 PREEMPT_RT),
   with eth1's static address only; the SD card is mounted on `/mnt/sd`; the
   root Linux has 3.2 GB

@@ -10,7 +10,7 @@ fallback.
 
 | Component | Built | Notes |
 |---|---|---|
-| Firmware (FSBL, PMUFW, ATF, U-Boot) | no | the BOOT.BIN in QSPI (Xilinx's 2022.1 Kria SOM firmware), whose U-Boot starts Xen at EL2 |
+| Firmware (FSBL, PMUFW, ATF, U-Boot) | no | the BOOT.BIN in QSPI, whose U-Boot starts Xen at EL2: kr260-jailhouse's `output/boot/BOOT.BIN` (Kria SOM boot firmware 1.06 with the Omnivisor's BL31, see [kr260-jailhouse](../jailhouse/SETUP.md#firmware)) or Xilinx's 2022.1 Kria SOM firmware |
 | Xen 4.22.0 | yes, by Buildroot | hypervisor (`output/rootfs/xen`, copied to `tftpboot/kr260-xen/`) and tools, kria-xen's `xen_4_22` patches |
 | Linux (`xlnx_rebase_v6.18_LTS`, 6.18.40) | yes | `xen_kr260_kernel_defconfig` = kria-xen's `xen_kria_kernel_defconfig`; patches `preempt_rt`, `cma_default_heap` |
 | Buildroot 2026.08.1 | yes | `xen_kr260_buildroot_defconfig`: kria-xen's with the hostname `kr260-xen` and this overlay |
@@ -111,6 +111,11 @@ Tested on the KR260 on 2026-11-23 (runphi_manager 7dee20e):
   `/dev/xvda` and boots to its login prompt; the volume is removed with the
   container
 - nothing is left behind (containers, domains, `/run/runPHI`, volumes)
+
+On 2026-12-14, with the 1.06 firmware (`output/boot/BOOT.BIN` of
+kr260-jailhouse): the boot (Xen 4.22.0, 4 CPUs, 3012 MB free),
+`runphi-xen-guest:initramfs` on CPU 3 with nothing left behind, and 40
+reboots in a row (`reboot` in Dom0), each to the login prompt.
 
 ## Platform constraints
 

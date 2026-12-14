@@ -19,18 +19,22 @@ U-Boot and Linux (`ttyPS1`) share.
 
 ## Firmware
 
-The Kria boots BOOT.BIN from QSPI. This KR260's QSPI holds Xilinx's 2022.1
-Kria SOM firmware (`U-Boot 2022.01-g14ce5558 ... som_qspi_generation-12`),
-which enters Linux at EL2, all that KVM needs:
+The Kria boots BOOT.BIN from QSPI. kr260-kvm runs with kr260-jailhouse's
+`output/boot/BOOT.BIN`, AMD's Kria SOM boot firmware 1.06 (U-Boot
+`2025.01-g5e0d8abc7e09`) with the Omnivisor's BL31, which the three KR260
+environments share (see [kr260-jailhouse](../jailhouse/SETUP.md#firmware)),
+and with Xilinx's 2022.1 Kria SOM firmware (`U-Boot 2022.01-g14ce5558 ...
+som_qspi_generation-12`). Both enter Linux at EL2, all that KVM needs:
 
 ```sh
 dmesg | grep 'started at EL2'
 # CPU: All CPU(s) started at EL2
 ```
 
-Its U-Boot looks for boot scripts (`boot.scr.uimg`, `boot.scr`) on USB
+Their U-Boot looks for boot scripts (`boot.scr.uimg`, `boot.scr`) on USB
 storage only when the carrier is a KR (`card1_name` SCK-KR-G): its
-`boot_targets` are `usb0 usb1 usb2 usb3 pxe dhcp`. On the KR260 the microSD
+`boot_targets` are `usb0 usb1 usb2 usb3 pxe dhcp` (2022.01) or
+`${usb_boot_devices} pxe dhcp jtag` (2025.01). On the KR260 the microSD
 card is behind a USB bridge, on the carrier's USB hub, so U-Boot sees it as
 `usb 0` and Linux as a USB disk (`/dev/sdX`), not as an MMC device as on the
 KV260.
@@ -235,6 +239,10 @@ once as in kria-kvm's SETUP.md:
 | 5.5 an error | "cannot pin vCPU 0 ... to CPU 2", nothing left behind |
 | 5.6 ordinary container | `hello-world` from Docker Hub forwarded to runc (from the SD card, without Internet: a local busybox image) |
 | 5.7 `runphi state` | the container's state |
+
+On 2026-12-14, with the 1.06 firmware (`output/boot/BOOT.BIN` of
+kr260-jailhouse): the boot over TFTP+NFS and from the SD card, KVM (`Hyp nVHE
+mode initialized successfully`) and test 5.1, with the same results.
 
 ## Platform constraints
 
