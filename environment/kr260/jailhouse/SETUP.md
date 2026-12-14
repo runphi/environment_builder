@@ -16,7 +16,7 @@ the SD card, kr260-kvm on the SD card as the fallback.
 | TF-A (Omnivisor fork, `6fca8a86e`) | yes | `bl31.elf`, put into the QSPI image, see [Firmware](#firmware) |
 | Linux (`xlnx_rebase_v6.1_LTS`, 6.1.70) | yes | kria-jailhouse's: `jailhouse_kr260_isolcpu_kernel_defconfig`, PREEMPT_RT, patches `jailhouse_enable`, `omnivisor`, `preempt_rt`, `omnv_fpga_rproc` |
 | Buildroot 2026.08.1 | yes | `jailhouse_kr260_buildroot_defconfig`: kria-jailhouse's with the hostname `kr260-jailhouse` and this overlay |
-| Jailhouse (Omnivisor fork, `628a02d8`) | yes | kria-jailhouse's three fixes, the KR260 root cell and an interrupt routing fix, see [Jailhouse](#jailhouse) |
+| Jailhouse (Omnivisor fork, `628a02d8`) | yes | kria-jailhouse's three fixes, the KR260 root cell, an interrupt routing fix and zcu104-jailhouse's SGI fix, see [Jailhouse](#jailhouse) |
 | runPHI (`backend_jailhouse`) | from runphi_manager | `install/root/runphi`, built with this environment's Buildroot toolchain |
 | FPGA design | none | the Omnivisor has no DFX design for the KR260: no FPGA soft cores |
 | KVM, Xen | no | Jailhouse owns EL2 |
@@ -115,6 +115,13 @@ ivshmem links, the results of the root cell's firmware calls) and:
   root cell's interrupts, until a reboot. Now the routing of a cell without
   CPUs is left alone, and an SPI that targets no CPU is retargeted. The
   code is not the KR260's: kria-jailhouse has the same bug.
+- `0006-arm-gic-v2-do-not-drop-SGIs-from-different-senders`:
+  zcu104-jailhouse's (see its SETUP.md). An SGI from a second CPU with the ID
+  of one already in a list register was dropped as a duplicate, while GICv2
+  keeps an SGI pending per source CPU: a Linux cell lost wakeup IPIs and
+  stalled in RCU. Now only an SGI from the same sender is merged; the patch
+  also counts, and reports in rate-limited warnings, the interrupts that are
+  still dropped. Not specific to a board.
 
 The fork has no KR260 demo cells. Its KV260 demo cells (`zynqmp-kv260-APU-`,
 `-RPU0-`, `-RPU1-inmate-demo`, `zynqmp-kv260-linux-demo`) only use resources
@@ -225,7 +232,14 @@ differences, from runphi_manager's `kr260_platform_info.toml` and its
 ## Tests
 
 Tested on the KR260 on 2026-11-23 and 2026-11-25 (runphi_manager 7dee20e),
-and runPHI again on 2026-12-03 (runphi_manager 0fafbf2):
+and runPHI again on 2026-12-03 (runphi_manager 0fafbf2). Retested on
+2026-12-14 (runphi_manager 4f544dd) with patch 0006, built on the server
+with the repository's container image: the boot, the root cell, the demo
+cells, the Linux demo cell (two CPUs) over `eth2` (24 pings), runPHI's set
+(the two A53 cells with network and the two R5 cells at once, the refusals,
+a cell without network, runc, `state.toml` back to its initial values),
+`jailhouse disable`, cyclictest (max 9-12 us), with the same results; patch
+0006 reported one merged SGI, from the same sender.
 
 - the QSPI's image B is `output/boot/BOOT.BIN` (`MultiBootOffset: 0x1F0`,
   `BL31: v2.8(release):6fca8a86e`, `OMNIVISOR PATCH`), image A Xilinx's
