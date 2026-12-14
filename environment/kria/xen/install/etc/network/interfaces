@@ -1,16 +1,17 @@
 # Static address, the board's only one (as in kria-kvm): there is no DHCP
 # client (the DNS server is in /etc/resolv.conf). Dom0 owns eth0.
-# - kria-xen boots with an NFS root: nfs_check makes ifup leave eth0 alone,
+# - kria-xen boots with an NFS root: static_unless_nfs leaves eth0 alone,
 #   the kernel has already configured it from the ip= argument of
 #   boot_tftp.cmd, and taking it down would cut off the root filesystem;
-# - from a local root filesystem, ifup configures eth0 with it.
+# - from a local root filesystem, static_unless_nfs configures eth0 with it.
 
+# The loopback interface: brought up only. The kernel gives lo 127.0.0.1
+# whenever it goes up, and with an NFS root it is up already at boot (the
+# kernel's ip=): "inet loopback" would add the address again and fail.
 auto lo
-iface lo inet loopback
+iface lo inet manual
+	up ip link set lo up
 
 auto eth0
-iface eth0 inet static
-  pre-up /etc/network/nfs_check
-  address 192.168.100.46
-  netmask 255.255.255.0
-  gateway 192.168.100.254
+iface eth0 inet manual
+	up /etc/network/static_unless_nfs 192.168.100.46/24 192.168.100.254

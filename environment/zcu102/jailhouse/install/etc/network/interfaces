@@ -9,5 +9,10 @@
 # The root cell keeps it when Jailhouse is enabled; the ivshmem-net links of
 # the Linux demo cell and of runPHI's cells come after it (eth1, eth2).
 
+# The loopback interface: brought up only. The kernel gives lo 127.0.0.1
+# whenever it goes up, and here it is up already at boot (the kernel's ip=
+# configures the network): "inet loopback" would add the address again,
+# fail ("File exists") and make S40network print FAIL.
 auto lo
-iface lo inet loopback
+iface lo inet manual
+	up ip link set lo up

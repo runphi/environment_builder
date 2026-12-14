@@ -1,0 +1,15 @@
+#!/bin/sh
+# static_unless_nfs <address>/<prefix> <gateway>
+#
+# Run by ifup, as the "up" command of an "inet manual" interface of
+# /etc/network/interfaces (ifup sets IFACE): gives IFACE the static address
+# and the default route, unless the root filesystem is on NFS through IFACE.
+# Then the kernel has configured it already (ip= of the network boot), and
+# configuring it again could cut off the root filesystem: nothing to do.
+# Buildroot's nfs_check (a pre-up command) skips such an interface too, but
+# by failing, which made ifup fail and S40network print FAIL.
+nfsip=$(sed -n '/^[^ ]*:.* \/ nfs.*[ ,]addr=\([0-9.]\+\).*/s//\1/p' /proc/mounts)
+if [ -n "$nfsip" ] && ip route get to "$nfsip" | grep -q "dev $IFACE"; then
+	exit 0
+fi
+ip addr add "$1" dev "$IFACE" && ip link set "$IFACE" up && ip route add default via "$2"

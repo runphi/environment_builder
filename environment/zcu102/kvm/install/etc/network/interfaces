@@ -7,5 +7,10 @@
 #
 # eth0 is the ZCU102's PS GEM3 (ethernet@ff0e0000), its PS Ethernet port.
 
+# The loopback interface: brought up only. The kernel gives lo 127.0.0.1
+# whenever it goes up, and here it is up already at boot (the kernel's ip=
+# configures the network): "inet loopback" would add the address again,
+# fail ("File exists") and make S40network print FAIL.
 auto lo
-iface lo inet loopback
+iface lo inet manual
+	up ip link set lo up
